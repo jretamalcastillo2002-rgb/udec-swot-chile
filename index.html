@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UdeC-SWOT Chile Lake Explorer (Versión D)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="udec_swot_chile_bundle.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>UdeC-SWOT Chile Lake Explorer — Base Nacional Versión D (2023–2026)</h1>
+      <p>Autor: Javier Isaac Retamal Castillo | Prof. Guía: Dr. Rodrigo Abarca-del-Río — Departamento de Geofísica, Universidad de Concepción | Ciclo Estacional WSE y Superficie en Chile (≥ 10 ha)</p>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-open-excluded" class="btn btn-accent">Cuerpos Sin Datos / Excluidos (ej. Laguna Roja)</button>
+      <button id="btn-dl-catalog" class="btn btn-primary">Descargar Catálogo Nacional (.csv)</button>
+      <button id="btn-dl-geojson" class="btn">Polígonos (.geojson)</button>
+    </div>
+  </header>
+
+  <section class="kpi-grid" id="kpi-grid"></section>
+
+  <section class="filters-bar">
+    <div class="quick-pills">
+      <span style="font-size:0.78rem;font-weight:700;color:#475569;">Accesos rápidos:</span>
+      <button class="pill active" data-preset="all">Todos los cuerpos (<span id="cnt-all">656</span>)</button>
+      <button class="pill" data-preset="new_nonasa">Incorporados extra (+<span id="cnt-new">583</span> sobre catálogo inicial)</button>
+      <button class="pill" data-preset="unassigned">Rescatados Unassigned_D (<span id="cnt-unass">3</span> fuera de PLD)</button>
+      <button class="pill" data-preset="biobio">Biobío Costero (Lleulleu / Lanalhue / San Pedro)</button>
+      <button class="pill" data-preset="norte">Norte de Chile (&lt; 26°S)</button>
+      <button class="pill" data-preset="costero">Lagos Costeros</button>
+    </div>
+    <div class="filter-inputs">
+      <input id="search-input" type="text" placeholder="Buscar lago, laguna o embalse (ej: Lleulleu, Chungará, Budi, Puyehue)..." />
+      <select id="region-select"><option value="">Todas las regiones</option></select>
+      <select id="tipo-select">
+        <option value="">Todos los tipos</option>
+        <option value="Lago">Lago</option>
+        <option value="Laguna">Laguna</option>
+        <option value="Embalse">Embalse</option>
+        <option value="Tranque">Tranque</option>
+      </select>
+      <select id="area-select">
+        <option value="0">Cualquier tamaño</option>
+        <option value="10">≥ 10 ha (0.1 km²)</option>
+        <option value="100">≥ 100 ha (1 km²)</option>
+        <option value="1000">≥ 1.000 ha (10 km²)</option>
+      </select>
+    </div>
+  </section>
+
+  <main class="main-layout">
+    <aside class="sidebar-list">
+      <div class="sidebar-header" id="list-counter">Cargando catálogo...</div>
+      <div id="lake-list"></div>
+    </aside>
+
+    <div class="content-col">
+      <section class="map-detail-grid">
+        <div class="panel-box">
+          <div id="map"></div>
+          <div class="legend-row">
+            <span><span class="dot" style="background:#1d4ed8"></span>Catálogo inicial filtrado (<span id="leg-base">73</span>)</span>
+            <span><span class="dot" style="background:#0284c7"></span>Incorporados SWOT Prior_D + BCN ≥10 ha (<span id="leg-prior">580</span>)</span>
+            <span><span class="dot" style="background:#ea580c"></span>Rescatados SWOT Unassigned_D sin polígono NASA (<span id="leg-unass">3</span>)</span>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <div class="detail-header">
+            <div>
+              <h2 id="det-nombre">—</h2>
+              <div id="det-sub" style="font-size:0.8rem;color:#64748b;margin-top:3px;"></div>
+            </div>
+            <span id="det-badge" class="badge b-base">—</span>
+          </div>
+          <div class="metrics-grid" id="det-metrics"></div>
+          <div class="download-row">
+            <button id="btn-dl-serie" class="btn btn-primary">Descargar Serie SWOT (.csv)</button>
+            <button id="btn-dl-ciclo" class="btn btn-accent">Descargar Ciclo Estacional (.csv)</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title">1. Serie Temporal SWOT — Cota de Agua WSE (m s.n.m.)</div>
+          <div id="plot-wse-ts" class="plot-div"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">2. Serie Temporal SWOT — Superficie del Espejo (km²)</div>
+          <div id="plot-area-ts" class="plot-div"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">3. Ciclo Estacional Medio (Ene–Dic) — Cota WSE y Banda Q25–Q75</div>
+          <div id="plot-wse-ciclo" class="plot-div"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">4. Ciclo Estacional Medio (Ene–Dic) — Superficie (km²) y Banda Q25–Q75</div>
+          <div id="plot-area-ciclo" class="plot-div"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    Base Nacional UdeC-SWOT Chile (Versión D: SWOT_L2_HR_LakeSP_prior_D + Unassigned_D, DOI: 10.5067/SWOT-LAKESP-D) &amp; BCN Masas Lacustres | Autor: Javier Isaac Retamal Castillo | Prof. Guía: Dr. Rodrigo Abarca-del-Río (DGEO-UdeC) | Licencia académica CC BY 4.0
+  </footer>
+
+  <!-- Modal de Cuerpos Sin Datos SWOT o Excluidos del Catálogo -->
+  <div id="excluded-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Cuerpos de Agua Sin Datos SWOT o Excluidos del Catálogo Chile</h2>
+          <p id="exc-subtitle">Cargando inventario...</p>
+        </div>
+        <button id="btn-close-excluded" class="btn">Cerrar ✕</button>
+      </div>
+      <div class="modal-controls">
+        <input id="exc-search" type="text" placeholder="Buscar cuerpo excluido (ej: Laguna Roja, Budi, Cejar, Chaxa, Chungará)..." />
+        <select id="exc-group">
+          <option value="">Todos los grupos</option>
+          <option value="C.">C. Micro-lagunas icónicas (&lt;10 ha, ej. Laguna Roja)</option>
+          <option value="A.">A. Oficiales ≥10 ha sin serie SWOT válida</option>
+          <option value="B.">B. Oficiales BCN &lt;10 ha (bajo umbral)</option>
+        </select>
+        <button id="btn-dl-excluded" class="btn btn-primary">Descargar Excluidos (.csv)</button>
+      </div>
+      <div class="modal-table-wrap">
+        <table class="exc-table">
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Región</th>
+              <th>Área (ha)</th>
+              <th>Estado / Grupo</th>
+              <th>Motivo Técnico</th>
+              <th>Mapa</th>
+            </tr>
+          </thead>
+          <tbody id="exc-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
